@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEON CLUB</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#0b0e13;--panel:#151d26;--line:#2b3947;--text:#eef4f7;--muted:#91a0b1;--mint:#65e0c1;--gold:#f2c66d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3340,transparent 55%),var(--bg);color:var(--text);font:15px system-ui}header,main{max-width:1050px;margin:auto;padding:22px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:.16em}.brand b{color:var(--mint)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0}.muted{color:var(--muted)}input,button{font:inherit;border-radius:10px;padding:11px 13px}input{background:#0d131a;border:1px solid #3a4b5c;color:white;width:100%;margin:5px 0 12px}button{border:0;background:var(--mint);color:#071713;font-weight:800;cursor:pointer;margin:4px}button.secondary{background:#293847;color:white}button.danger{background:#63323b;color:white}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.hidden{display:none!important}.balance{font-size:22px;color:var(--gold);font-weight:800}.status{padding:10px;border-radius:10px;background:#10211e;color:#b8d9cf;margin:12px 0}.game{border:1px solid var(--line);padding:15px;border-radius:13px}.game h3{margin:0 0 8px}.adminrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}small{color:var(--muted)}@media(max-width:600px){header,main{padding:15px}}
+</style></head>
+<body>
+<header><div class="brand"><b>◆</b> NEON CLUB <small> · CASINO VIRTUEL</small></div><div id="topUser" class="muted">Non connecté</div></header>
+<main>
+<div class="status">Démo de divertissement uniquement : jetons fictifs, aucun dépôt ni retrait d'argent réel.</div>
+<section id="config" class="panel"><h2>Configuration requise</h2><p>Ajoute l'URL et la clé publique de ton projet Supabase dans le fichier <code>public/config.js</code> après avoir suivi le guide.</p></section>
+<section id="auth" class="panel hidden"><h2>Bienvenue au club</h2><p class="muted">Crée un compte ou connecte-toi pour retrouver ton solde.</p><div class="grid"><div><h3>Connexion</h3><label>E-mail</label><input id="loginEmail" type="email" autocomplete="email"><label>Mot de passe</label><input id="loginPass" type="password" autocomplete="current-password"><button id="loginBtn">Se connecter</button></div><div><h3>Créer un compte</h3><label>E-mail</label><input id="signupEmail" type="email" autocomplete="email"><label>Mot de passe (8 caractères minimum)</label><input id="signupPass" type="password" minlength="8" autocomplete="new-password"><button id="signupBtn">Créer mon compte</button></div></div><p id="authMsg" class="muted"></p></section>
+<section id="app" class="hidden">
+<div class="panel"><div class="muted">TON SOLDE</div><div class="balance"><span id="wallet">0</span> jetons</div><div id="playerEmail" class="muted"></div><button class="secondary" id="logoutBtn">Déconnexion</button></div>
+<div class="panel"><h2>Les jeux du club</h2><p class="muted">Cette première version en ligne prépare les comptes et les soldes persistants. Les modules de jeux seront raccordés à des tirages côté serveur avant ouverture publique.</p><div class="grid"><div class="game"><h3>🎡 Roulette</h3><small>Module à connecter</small></div><div class="game"><h3>🂡 Blackjack</h3><small>Module à connecter</small></div><div class="game"><h3>♠ Poker</h3><small>Module à connecter</small></div><div class="game"><h3>🎲 Dés</h3><small>Module à connecter</small></div></div></div>
+<section id="admin" class="panel hidden"><h2>🛠 Administration</h2><p class="muted">Gestion des comptes et des jetons fictifs. Visible uniquement pour le compte désigné administrateur dans Supabase.</p><button id="refreshUsers">Actualiser les joueurs</button><div id="users"></div><p id="adminMsg" class="muted"></p></section>
+</section>
+</main>
+<script src="./config.js"></script><script>
+const $=s=>document.querySelector(s);let sb,me;
+function show(id,on){$(id).classList.toggle('hidden',!on)}
+function msg(t){$('#authMsg').textContent=t}
+async function boot(){
+ if(!window.NEON_CONFIG||!NEON_CONFIG.url||!NEON_CONFIG.anonKey){show('#config',true);return}
+ show('#config',false);sb=window.supabase.createClient(NEON_CONFIG.url,NEON_CONFIG.anonKey);
+ const {data:{session}}=await sb.auth.getSession();if(session)await enter(session.user);else show('#auth',true);
+ sb.auth.onAuthStateChange((_e,s)=>{if(s)enter(s.user);else{me=null;show('#app',false);show('#auth',true);$('#topUser').textContent='Non connecté'}});
+}
+async function enter(user){me=user;show('#auth',false);show('#app',true);$('#topUser').textContent=user.email;$('#playerEmail').textContent=user.email;
+ const {data,error}=await sb.from('profiles').select('balance,is_admin').eq('id',user.id).single();
+ if(error){$('#wallet').textContent='—';$('#authMsg').textContent=error.message;return}
+ $('#wallet').textContent=Number(data.balance).toLocaleString('fr-FR');show('#admin',!!data.is_admin);
+}
+$('#loginBtn').onclick=async()=>{let {error}=await sb.auth.signInWithPassword({email:$('#loginEmail').value,password:$('#loginPass').value});msg(error?error.message:'Connexion en cours…')};
+$('#signupBtn').onclick=async()=>{let {data,error}=await sb.auth.signUp({email:$('#signupEmail').value,password:$('#signupPass').value});msg(error?error.message:(data.session?'Compte créé.':'Compte créé : vérifie ton e-mail pour confirmer ton inscription.'))};
+$('#logoutBtn').onclick=()=>sb.auth.signOut();
+$('#refreshUsers').onclick=async()=>{let {data,error}=await sb.from('profiles').select('id,email,balance,created_at').order('created_at',{ascending:false});if(error){$('#adminMsg').textContent=error.message;return}$('#users').innerHTML='';data.forEach(u=>{let row=document.createElement('div');row.className='adminrow';let info=document.createElement('div');info.innerHTML=`<b></b><br><small></small>`;info.querySelector('b').textContent=u.email||u.id;info.querySelector('small').textContent=`Solde : ${u.balance} jetons`;let controls=document.createElement('div');let amount=document.createElement('input');amount.type='number';amount.min='1';amount.placeholder='Montant';amount.style.width='100px';let add=document.createElement('button');add.textContent='+';let sub=document.createElement('button');sub.textContent='−';sub.className='danger';add.onclick=()=>adjust(u.id,Number(amount.value));sub.onclick=()=>adjust(u.id,-Number(amount.value));controls.append(amount,add,sub);row.append(info,controls);$('#users').append(row)})};
+async function adjust(id,delta){if(!Number.isInteger(delta)||delta===0){$('#adminMsg').textContent='Entre un montant entier.';return}let {error}=await sb.rpc('admin_adjust_balance',{target_user:id,amount:delta});$('#adminMsg').textContent=error?error.message:'Solde mis à jour.';$('#refreshUsers').click();if(id===me.id)enter(me)}
+boot();
+</script></body></html>
